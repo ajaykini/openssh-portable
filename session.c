@@ -567,14 +567,7 @@ do_exec_pty(struct ssh *ssh, Session *s, const char *command)
 		return -1;
 	}
 
-	/*
-	 * Allocate an anonymous pipe for synchronizing the parent and child.
-	 * On AIX (System V STREAMS), if the child writes output to the slave PTY
-	 * before the parent has closed its own slave descriptor, the parent's
-	 * close(ttyfd) will block in the kernel waiting for the master side to
-	 * drain, deadlocking sshd. The pipe ensures the child pauses until
-	 * the parent has safely closed its slave descriptor.
-	 */
+	/* Synchronize parent and child to avoid pty close race */
 	if (pipe(sync_pipe) == -1) {
 		error_f("pipe: %s", strerror(errno));
 		close(fdout);
@@ -615,10 +608,7 @@ do_exec_pty(struct ssh *ssh, Session *s, const char *command)
 		/* Close the extra descriptor for the pseudo tty. */
 		close(ttyfd);
 
-		/*
-		 * Wait for parent to close its slave pty descriptor before
-		 * executing the user shell.
-		 */
+		/* Wait for parent to close its copy of slave tty */
 		(void)read(sync_pipe[0], &sync_buf, 1);
 		close(sync_pipe[0]);
 
@@ -647,7 +637,7 @@ do_exec_pty(struct ssh *ssh, Session *s, const char *command)
 	/* Parent.  Close the slave side of the pseudo tty. */
 	close(ttyfd);
 
-	/* Signal child that slave fd is closed; child can now execute */
+	/* Signal child that slave tty is closed */
 	close(sync_pipe[1]);
 
 	/* Enter interactive session. */
