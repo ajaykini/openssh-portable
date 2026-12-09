@@ -451,7 +451,7 @@ login_write(struct logininfo *li)
 	wtmpdb_write_entry(li);
 #endif
 #ifdef CUSTOM_SYS_AUTH_RECORD_LOGIN
-	if (li->type == LTYPE_LOGIN &&
+	if (li->type == LTYPE_LOGIN && aix_rlogin &&
 	    !sys_auth_record_login(li->username,li->hostname,li->line,
 	    loginmsg))
 		logit("Writing login record failed for %s", li->username);
